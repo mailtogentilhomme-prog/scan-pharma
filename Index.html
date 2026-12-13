@@ -1,1 +1,1232 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+
+  <base target="_top">
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #edf4ef;
+      color: #20352b;
+      margin: 0;
+      padding: 10px;
+    }
+
+    header {
+      background: #176b45;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 27px;
+    }
+
+    .sous-titre {
+      margin-top: 5px;
+      font-size: 14px;
+    }
+
+    .carte {
+      background: white;
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px #0000000c;
+    }
+
+    .stats {
+      display: flex;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .stats > div {
+      flex: 1;
+    }
+
+    .nombre {
+      font-size: 32px;
+      font-weight: bold;
+      color: #176b45;
+    }
+
+    button {
+      background: #176b45;
+      color: white;
+      border: none;
+      border-radius: 9px;
+      padding: 14px;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+    }
+
+    .large {
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .gris {
+      background: #e4ede7;
+      color: #176b45;
+    }
+
+    .rouge {
+      background: #fae5e5;
+      color: #a32121;
+    }
+
+    #reader {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
+    #message {
+      padding: 10px;
+      text-align: center;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+
+    #code {
+      font-size: 21px;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+      margin: 8px 0;
+    }
+
+    .quantite {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      align-items: center;
+    }
+
+    .quantite button {
+      width: 55px;
+      flex-shrink: 0;
+      font-size: 25px;
+    }
+
+    input {
+      min-width: 0;
+      width: 100%;
+      padding: 12px;
+      font-size: 18px;
+      border: 1px solid #ccd8d0;
+      border-radius: 8px;
+    }
+
+    #quantite {
+      text-align: center;
+      font-size: 30px;
+      font-weight: bold;
+    }
+
+    .raccourcis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .raccourcis button {
+      padding: 12px 4px;
+      font-size: 16px;
+    }
+
+    .ligne {
+      padding: 10px 0;
+      border-bottom: 1px solid #ddd;
+      overflow-wrap: anywhere;
+    }
+
+    small {
+      color: #64746a;
+    }
+
+    #sync {
+      text-align: center;
+      font-size: 13px;
+      padding: 6px;
+    }
+
+    .info {
+      font-size: 12px;
+      text-align: center;
+      color: #64746a;
+      margin-top: 8px;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<header>
+
+  <h1>Scan Pharma</h1>
+
+  <div class="sous-titre">
+    Pharmacie de Ouessant
+  </div>
+
+  <div class="sous-titre">
+    Inventaire en continu
+  </div>
+
+</header>
+
+<div class="carte stats">
+
+  <div>
+    <div class="nombre" id="total">0</div>
+    Boîtes
+  </div>
+
+  <div>
+    <div class="nombre" id="references">0</div>
+    Références
+  </div>
+
+</div>
+
+<div class="carte">
+
+  <div id="reader"></div>
+
+  <button class="large" id="demarrer"
+          onclick="demarrerScan()">
+    📷 Démarrer le scan continu
+  </button>
+
+  <button class="large gris"
+          onclick="arreterScan()">
+    Mettre en pause
+  </button>
+
+  <div id="message" aria-live="polite">
+    Prêt à scanner
+  </div>
+
+  <div id="sync">
+    Aucun enregistrement en attente
+  </div>
+
+  <button class="large gris" id="reprendre"
+          onclick="reprendreEnvoi()" hidden>
+    Reprendre la synchronisation
+  </button>
+
+</div>
+
+<div class="carte">
+
+  <small>DERNIER PRODUIT SCANNÉ</small>
+
+  <div id="code">Aucun produit</div>
+
+  <div>
+    Péremption : <b id="date">—</b>
+  </div>
+
+  <div>
+    Lot : <b id="lot">—</b>
+  </div>
+
+  <p>
+    <b>Quantité du dernier scan</b>
+  </p>
+
+  <div class="quantite">
+
+    <button onclick="modifier(-1)">
+      −
+    </button>
+
+    <input type="number"
+           id="quantite"
+           min="1"
+           max="2000"
+           step="1"
+           value="1"
+           inputmode="numeric"
+           onfocus="edition = true"
+           onblur="terminerEdition()"
+           onchange="corrigerQuantite()"
+           onkeydown="validerClavier(event)">
+
+    <button onclick="modifier(1)">
+      +
+    </button>
+
+  </div>
+
+  <div class="raccourcis">
+
+    <button class="gris" onclick="fixer(5)">
+      5
+    </button>
+
+    <button class="gris" onclick="fixer(10)">
+      10
+    </button>
+
+    <button class="gris" onclick="fixer(20)">
+      20
+    </button>
+
+    <button class="gris" onclick="fixer(50)">
+      50
+    </button>
+
+    <button class="gris" onclick="fixer(100)">
+      100
+    </button>
+
+    <button class="gris" onclick="fixer(500)">
+      500
+    </button>
+
+    <button class="gris" onclick="fixer(1000)">
+      1000
+    </button>
+
+    <button class="gris" onclick="fixer(2000)">
+      2000
+    </button>
+
+  </div>
+
+  <div class="info">
+    Quantité autorisée : 1 à 2 000 par scan.
+    La quantité revient à 1 au prochain scan.
+  </div>
+
+  <button class="large rouge"
+          onclick="annulerDernier()">
+    Annuler le dernier scan
+  </button>
+
+</div>
+
+<div class="carte">
+
+  <b>Saisie manuelle si nécessaire</b>
+
+  <p>
+
+    <input id="manuel"
+           type="text"
+           autocomplete="off"
+           placeholder="Code CIP / ACL / EAN">
+
+  </p>
+
+  <button class="large gris"
+          onclick="ajouterManuel()">
+    Ajouter ce code
+  </button>
+
+</div>
+
+<div class="carte">
+
+  <b>Inventaire de la session</b>
+
+  <div id="historique"></div>
+
+</div>
+
+<script>
+
+const MAX_QUANTITE = 2000;
+
+let scanner = null;
+let actif = false;
+let demarrage = false;
+let edition = false;
+
+let dernierBrut = "";
+let derniereLecture = 0;
+let derniereAcceptation = 0;
+
+let dernier = null;
+let audio = null;
+
+let inventaire = new Map();
+
+let file = [];
+let envoi = false;
+let erreurEnvoi = false;
+
+const $ = id => document.getElementById(id);
+
+
+function message(texte, erreur = false) {
+
+  $("message").textContent = texte;
+
+  $("message").style.color =
+    erreur ? "#b42318" : "#176b45";
+
+}
+
+
+function bip() {
+
+  try {
+
+    if (navigator.vibrate) {
+      navigator.vibrate(100);
+    }
+
+    if (!audio || audio.state !== "running") {
+      return;
+    }
+
+    const oscillateur = audio.createOscillator();
+    const volume = audio.createGain();
+
+    oscillateur.type = "sine";
+    oscillateur.frequency.value = 1100;
+
+    volume.gain.value = 0.12;
+
+    oscillateur.connect(volume);
+    volume.connect(audio.destination);
+
+    oscillateur.start();
+
+    oscillateur.stop(
+      audio.currentTime + 0.09
+    );
+
+  } catch (e) {}
+
+}
+
+
+async function demarrerScan() {
+
+  if (actif || demarrage || erreurEnvoi) {
+    return;
+  }
+
+  demarrage = true;
+
+  try {
+
+    try {
+
+      const Audio = window.AudioContext ||
+                    window.webkitAudioContext;
+
+      if (Audio) {
+
+        audio = audio || new Audio();
+
+        await audio.resume();
+
+      }
+
+    } catch (e) {}
+
+    if (typeof Html5Qrcode === "undefined") {
+
+      throw new Error(
+        "Lecteur non chargé. Vérifiez Internet."
+      );
+
+    }
+
+    if (!scanner) {
+
+      scanner = new Html5Qrcode("reader", {
+
+        formatsToSupport: [
+
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E
+
+        ],
+
+        verbose: false
+
+      });
+
+    }
+
+    dernierBrut = "";
+    derniereLecture = 0;
+    derniereAcceptation = 0;
+
+    await scanner.start(
+
+     { facingMode: { exact: "environment" } },
+
+      { fps: 12 },
+
+      lectureReussie,
+
+      function() {}
+
+    );
+
+    actif = true;
+
+    $("demarrer").disabled = true;
+
+    message("Scan continu actif");
+
+  } catch (e) {
+
+    message("Caméra : " + String(e), true);
+
+  } finally {
+
+    demarrage = false;
+
+  }
+
+}
+
+
+async function arreterScan() {
+
+  if (scanner && actif) {
+
+    try {
+
+      await scanner.stop();
+
+      actif = false;
+
+      $("demarrer").disabled = false;
+
+      message("Caméra en pause");
+
+    } catch (e) {
+
+      message(String(e), true);
+
+    }
+
+  }
+
+}
+
+
+function lectureReussie(texte, resultat) {
+
+  const maintenant = Date.now();
+
+  if (
+    texte === dernierBrut &&
+    maintenant - derniereLecture < 1000
+  ) {
+
+    derniereLecture = maintenant;
+
+    return;
+
+  }
+
+  if (edition || erreurEnvoi) {
+    return;
+  }
+
+  if (
+    maintenant - derniereAcceptation < 400
+  ) {
+    return;
+  }
+
+  dernierBrut = texte;
+  derniereLecture = maintenant;
+  derniereAcceptation = maintenant;
+
+  const produit = analyserCode(texte);
+
+  produit.type =
+    resultat?.result?.format?.formatName ||
+    "Code-barres";
+
+  ajouterProduit(produit);
+
+}
+
+
+function analyserCode(texte) {
+
+  const brut = String(texte).trim();
+
+  const produit = {
+
+    code: brut,
+    date: "",
+    lot: "",
+    type: "Code-barres"
+
+  };
+
+  let s = brut
+
+    .replace(/^\]d2/, "")
+    .replace(/^\]C1/, "")
+    .replace(/^\]Q3/, "")
+    .replace(/^\x1D/, "");
+
+  // Format GS1 avec parenthèses.
+
+  if (/\(01\)\d{14}/.test(s)) {
+
+    const gtin = s.match(/\(01\)(\d{14})/);
+
+    const date = s.match(/\(17\)(\d{6})/);
+
+    const lot = s.match(/\(10\)([^(\x1D]+)/);
+
+    produit.code = normaliserGTIN(gtin[1]);
+
+    if (date) {
+
+      produit.date = convertirDate(date[1]);
+
+    }
+
+    if (lot) {
+
+      produit.lot = lot[1];
+
+    }
+
+    return produit;
+
+  }
+
+  // Format GS1 brut.
+
+  if (/^01\d{14}/.test(s)) {
+
+    produit.code = normaliserGTIN(
+      s.substring(2, 16)
+    );
+
+    let reste = s.substring(16);
+
+    while (reste.length > 0) {
+
+      reste = reste.replace(/^\x1D+/, "");
+
+      if (/^17\d{6}/.test(reste)) {
+
+        produit.date = convertirDate(
+          reste.substring(2, 8)
+        );
+
+        reste = reste.substring(8);
+
+      } else if (
+
+        reste.startsWith("10") ||
+        reste.startsWith("21")
+
+      ) {
+
+        const identifiant =
+          reste.substring(0, 2);
+
+        reste = reste.substring(2);
+
+        const sep = reste.indexOf("\x1D");
+
+        const valeur = sep === -1
+
+          ? reste
+
+          : reste.substring(0, sep);
+
+        if (identifiant === "10") {
+
+          produit.lot = valeur;
+
+        }
+
+        reste = sep === -1
+
+          ? ""
+
+          : reste.substring(sep + 1);
+
+      } else {
+
+        break;
+
+      }
+
+    }
+
+  }
+
+  return produit;
+
+}
+
+
+function normaliserGTIN(code) {
+
+  return code.length === 14 &&
+         code.startsWith("0")
+
+    ? code.substring(1)
+
+    : code;
+
+}
+
+
+function convertirDate(valeur) {
+
+  const annee =
+    2000 + Number(valeur.substring(0, 2));
+
+  const mois =
+    Number(valeur.substring(2, 4));
+
+  let jour =
+    Number(valeur.substring(4, 6));
+
+  if (mois < 1 || mois > 12) {
+    return "";
+  }
+
+  const fin = new Date(
+    annee, mois, 0
+  ).getDate();
+
+  if (jour === 0) {
+
+    jour = fin;
+
+  }
+
+  if (jour < 1 || jour > fin) {
+    return "";
+  }
+
+  return annee + "-" +
+
+    String(mois).padStart(2, "0") + "-" +
+
+    String(jour).padStart(2, "0");
+
+}
+
+
+function dateFr(date) {
+
+  return date
+
+    ? date.split("-").reverse().join("/")
+
+    : "Non renseignée";
+
+}
+
+
+function cle(produit) {
+
+  return JSON.stringify([
+
+    produit.code,
+    produit.date,
+    produit.lot
+
+  ]);
+
+}
+
+
+function ajouterProduit(produit) {
+
+  if (erreurEnvoi) {
+
+    message(
+      "Synchronisation bloquée.",
+      true
+    );
+
+    return;
+
+  }
+
+  if (
+
+    !produit.code ||
+
+    /^[=+\-@]/.test(produit.code) ||
+
+    /^[=+\-@]/.test(produit.lot)
+
+  ) {
+
+    message("Code non autorisé.", true);
+
+    return;
+
+  }
+
+  dernier = {
+
+    ...produit,
+
+    quantite: 1
+
+  };
+
+  $("code").textContent = produit.code;
+
+  $("date").textContent =
+    dateFr(produit.date);
+
+  $("lot").textContent =
+    produit.lot || "—";
+
+  $("quantite").value = 1;
+
+  appliquerDelta(produit, 1);
+
+  bip();
+
+  message("✓ Scan accepté : +1");
+
+}
+
+
+function appliquerDelta(produit, delta) {
+
+  if (!delta) {
+    return;
+  }
+
+  const k = cle(produit);
+
+  let ligne = inventaire.get(k);
+
+  if (!ligne) {
+
+    ligne = {
+
+      ...produit,
+
+      quantite: 0
+
+    };
+
+  }
+
+  ligne.quantite += delta;
+
+  if (ligne.quantite === 0) {
+
+    inventaire.delete(k);
+
+  } else {
+
+    inventaire.set(k, ligne);
+
+  }
+
+  file.push({
+
+    code: produit.code,
+
+    date: produit.date,
+
+    lot: produit.lot,
+
+    type: produit.type,
+
+    quantite: delta
+
+  });
+
+  afficherInventaire();
+
+  synchroniser();
+
+}
+
+
+function modifier(delta) {
+
+  if (!dernier) {
+    return;
+  }
+
+  fixer(
+
+    Math.min(
+
+      MAX_QUANTITE,
+
+      Math.max(
+        1,
+        dernier.quantite + delta
+      )
+
+    )
+
+  );
+
+}
+
+
+function fixer(nombre) {
+
+  if (!dernier) {
+    return;
+  }
+
+  $("quantite").value = Math.min(
+
+    MAX_QUANTITE,
+
+    Math.max(1, nombre)
+
+  );
+
+  corrigerQuantite();
+
+}
+
+
+function corrigerQuantite() {
+
+  if (!dernier) {
+
+    $("quantite").value = 1;
+
+    return;
+
+  }
+
+  const nouvelle =
+    Number($("quantite").value);
+
+  if (
+
+    !Number.isSafeInteger(nouvelle) ||
+
+    nouvelle < 1 ||
+
+    nouvelle > MAX_QUANTITE
+
+  ) {
+
+    $("quantite").value =
+      dernier.quantite;
+
+    message(
+      "Quantité autorisée : 1 à 2000.",
+      true
+    );
+
+    return;
+
+  }
+
+  const delta =
+    nouvelle - dernier.quantite;
+
+  if (!delta) {
+    return;
+  }
+
+  dernier.quantite = nouvelle;
+
+  appliquerDelta(dernier, delta);
+
+  message(
+    "✓ Quantité corrigée : " + nouvelle
+  );
+
+}
+
+
+function terminerEdition() {
+
+  corrigerQuantite();
+
+  edition = false;
+
+}
+
+
+function validerClavier(event) {
+
+  if (event.key === "Enter") {
+
+    event.preventDefault();
+
+    $("quantite").blur();
+
+  }
+
+}
+
+
+function annulerDernier() {
+
+  if (!dernier) {
+    return;
+  }
+
+  appliquerDelta(
+
+    dernier,
+
+    -dernier.quantite
+
+  );
+
+  dernier = null;
+
+  $("code").textContent = "Scan annulé";
+
+  $("date").textContent = "—";
+
+  $("lot").textContent = "—";
+
+  $("quantite").value = 1;
+
+  message("Dernier scan annulé");
+
+}
+
+
+function ajouterManuel() {
+
+  const code =
+    $("manuel").value.trim();
+
+  if (!code) {
+    return;
+  }
+
+  if (erreurEnvoi) {
+
+    message(
+      "Synchronisation bloquée.",
+      true
+    );
+
+    return;
+
+  }
+
+  const produit = analyserCode(code);
+
+  produit.type = "Manuel";
+
+  ajouterProduit(produit);
+
+  $("manuel").value = "";
+
+}
+
+
+function afficherInventaire() {
+
+  let total = 0;
+
+  const zone = $("historique");
+
+  zone.replaceChildren();
+
+  const lignes = Array.from(
+    inventaire.values()
+  );
+
+  lignes.reverse().forEach(produit => {
+
+    total += produit.quantite;
+
+    const ligne =
+      document.createElement("div");
+
+    ligne.className = "ligne";
+
+    const titre =
+      document.createElement("b");
+
+    titre.textContent =
+
+      produit.code +
+
+      " — × " +
+
+      produit.quantite.toLocaleString("fr-FR");
+
+    const details =
+      document.createElement("div");
+
+    details.textContent =
+
+      dateFr(produit.date) +
+
+      (produit.lot
+        ? " | Lot " + produit.lot
+        : "");
+
+    ligne.appendChild(titre);
+
+    ligne.appendChild(details);
+
+    zone.appendChild(ligne);
+
+  });
+
+  $("total").textContent =
+    total.toLocaleString("fr-FR");
+
+  $("references").textContent =
+
+    new Set(
+
+      lignes.map(p => p.code)
+
+    ).size;
+
+}
+
+
+function synchroniser() {
+
+  $("sync").textContent = file.length
+
+    ? file.length +
+      " opération(s) en attente"
+
+    : "✓ Tout est enregistré dans Google Sheets";
+
+  if (
+
+    envoi ||
+
+    erreurEnvoi ||
+
+    !file.length
+
+  ) {
+    return;
+  }
+
+  envoi = true;
+
+  google.script.run
+
+    .withSuccessHandler(function(resultat) {
+
+      file.shift();
+
+      envoi = false;
+
+      synchroniser();
+
+    })
+
+    .withFailureHandler(function(erreur) {
+
+      envoi = false;
+
+      erreurEnvoi = true;
+
+      $("reprendre").hidden = false;
+
+      $("sync").textContent =
+        "Synchronisation interrompue";
+
+      message(
+        "Erreur : " + erreur.message,
+        true
+      );
+
+      arreterScan();
+
+    })
+
+    .enregistrerScan(file[0]);
+
+}
+
+
+function reprendreEnvoi() {
+
+  erreurEnvoi = false;
+
+  $("reprendre").hidden = true;
+
+  synchroniser();
+
+}
+
+
+window.addEventListener(
+
+  "beforeunload",
+
+  function(e) {
+
+    if (file.length) {
+
+      e.preventDefault();
+
+      e.returnValue = "";
+
+    }
+
+  }
+
+);
+
+</script>
+
+</body>
+
+</html>
+
